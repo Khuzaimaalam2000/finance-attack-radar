@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finance Attack Radar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23060B18'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%234C8DFF' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23F5B947'/%3E%3C/svg%3E">
+<meta name="description" content="Live view of internet attacks with a focus on the financial sector, built on Cloudflare Radar data.">
+<style>
+:root{--bg:#060B18;--panel:#0C1428;--panel2:#101A33;--line:#1E2B4A;--ink:#E6ECF7;--mute:#8C9AB8;--accent:#4C8DFF;--accent2:#7FB2FF;--hot:#FF6B5B;--warm:#F5B947}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--accent2)}
+header{padding:36px clamp(16px,4vw,56px) 24px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0A1430,#060B18)}
+.eyebrow{font:600 12px/1 system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--accent2)}
+h1{font:700 clamp(28px,4vw,44px)/1.1 "Space Grotesk",system-ui,sans-serif;margin:10px 0 8px;letter-spacing:-.01em}
+h2{font:600 18px/1.2 system-ui,sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);max-width:78ch;margin:0}
+main{padding:24px clamp(16px,4vw,56px) 56px;display:grid;gap:18px}
+.grid{display:grid;gap:18px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.halves{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.panel .note{color:var(--mute);font-size:13px;margin:2px 0 12px}
+.kpi b{display:block;font:700 32px/1.1 system-ui,sans-serif;margin:6px 0 2px}
+.kpi small{color:var(--mute)}
+.up{color:var(--hot)}.down{color:#59D39A}
+.toggles{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.toggles button{background:var(--panel2);color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:600 12px system-ui,sans-serif;cursor:pointer}
+.toggles button.on{color:var(--ink);border-color:var(--accent);background:#14244A}
+#map svg{width:100%;height:auto;display:block}
+.country{stroke:#0A1225;stroke-width:.4}
+.legend{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px;margin-top:6px}
+.legend i{display:inline-block;width:160px;height:8px;border-radius:4px;background:linear-gradient(90deg,#14213D,#1F4FB8,#4C8DFF,#BFD8FF)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--accent)}
+.bar.fin{background:var(--warm)}
+.chart svg{width:100%;height:auto;display:block}
+.axis text{fill:var(--mute);font-size:11px}.axis path,.axis line{stroke:var(--line)}
+.tip{position:fixed;pointer-events:none;background:#0B1730;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12.5px;opacity:0;transition:opacity .1s}
+.empty{color:var(--mute);font-size:13.5px;padding:10px 0}
+.warn{background:#2A1B10;border:1px solid #5A3A1A;color:#F5C98A;padding:10px 14px;border-radius:8px;font-size:13.5px}
+footer{color:var(--mute);font-size:13px;padding:0 clamp(16px,4vw,56px) 40px;max-width:110ch}
+@media (max-width:900px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Threat intelligence · Cloudflare Radar data</div>
+  <h1>Finance Attack Radar</h1>
+  <p class="sub">Where internet attacks come from, where they land, and how much of the web-application attack traffic is aimed at the financial sector. Refreshed automatically; history is stored so trends build up beyond Radar's rolling windows.</p>
+  <p class="sub" id="updated" style="margin-top:8px"></p>
+</header>
+<main>
+  <div id="warnings"></div>
+  <section class="grid kpis" id="kpis"></section>
+
+  <section class="grid two">
+    <div class="panel">
+      <h2>Attack map</h2>
+      <p class="note" id="map-note"></p>
+      <div class="toggles" id="map-toggles"></div>
+      <div id="map"></div>
+      <div class="legend"><span>lower share</span><i></i><span>higher share</span></div>
+    </div>
+    <div class="panel">
+      <h2 id="top-title">Top locations</h2>
+      <p class="note">Share of attacks in the last 24 hours</p>
+      <table id="top-table"></table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Attack activity</h2>
+    <p class="note">Hourly, normalized by Radar to 0–1 within the window (relative, not raw counts). Red dots mark detected spikes.</p>
+    <div class="toggles" id="series-toggles"></div>
+    <div class="chart" id="series"></div>
+  </section>
+
+  <section class="grid halves">
+    <div class="panel">
+      <h2>Financial sector spotlight</h2>
+      <p class="note" id="fin-note"></p>
+      <div class="chart" id="fin-trend"></div>
+    </div>
+    <div class="panel">
+      <h2>Most-targeted sectors</h2>
+      <p class="note">Share of mitigated web (layer 7) attack requests, last 24 hours. Finance highlighted.</p>
+      <div class="toggles" id="ind-toggles"></div>
+      <table id="industries"></table>
+    </div>
+  </section>
+
+  <section class="grid halves">
+    <div class="panel">
+      <h2>How web attacks were stopped</h2>
+      <p class="note">Layer 7, by mitigation product, last 24 hours</p>
+      <table id="mitigation"></table>
+    </div>
+    <div class="panel">
+      <h2>Network-layer (DDoS) attack vectors</h2>
+      <p class="note">Layer 3/4, last 24 hours</p>
+      <table id="vectors"></table>
+    </div>
+  </section>
+
+  <section class="grid halves">
+    <div class="panel">
+      <h2>Biggest movers</h2>
+      <p class="note" id="movers-note"></p>
+      <table id="movers"></table>
+    </div>
+    <div class="panel">
+      <h2>Spike log</h2>
+      <p class="note">Every spike detected since monitoring began (kept even after it leaves Radar's 7-day window)</p>
+      <table id="spikes"></table>
+    </div>
+  </section>
+</main>
+<footer>
+  <p><b>About the numbers.</b> Cloudflare Radar publishes relative data, not raw attack counts: activity is normalized within each time window, and breakdowns are percentage shares of attacks Cloudflare observed and mitigated across its network. Radar classifies attack targets by broad sector ("vertical", e.g. Finance) and by narrower industry (e.g. Financial Services); the dashboard shows both, and treats Cryptocurrency as separate from finance. Spikes are hours at least 2× the 7-day median and far outside its normal spread (robust median/MAD test). Data: <a href="https://radar.cloudflare.com">Cloudflare Radar</a> (CC BY-NC 4.0). Built by Khuzaima Alam.</p>
+</footer>
+<div class="tip" id="tip"></div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
