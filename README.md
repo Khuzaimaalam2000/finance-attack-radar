@@ -2,7 +2,7 @@
 
 A live attack dashboard built on [Cloudflare Radar](https://radar.cloudflare.com)'s free API, focused on one question a bank's security team cares about: **how much of the internet's web-attack traffic is aimed at the financial sector, and is that changing?**
 
-**Live dashboard:** _add your GitHub Pages link here_ · **Stack:** Python (standard library), SQLite, D3.js, GitHub Actions, GitHub Pages
+**Live dashboard:** [khuzaimaalam2000.github.io/finance-attack-radar](https://khuzaimaalam2000.github.io/finance-attack-radar/) · **Stack:** Python (standard library), SQLite, D3.js, GitHub Actions, GitHub Pages
 
 ## What it shows
 
